@@ -1,18 +1,16 @@
-import { useState } from 'react'
 import { CheckCircle2, AlertOctagon } from 'lucide-react'
 import { RULES } from '../data/canteenData'
 import { playPop, playBoom } from '../lib/sound'
 
 const PIN_COLORS = ['#cf2e1a', '#227a48', '#ffbe26', '#f05414', '#1e88e5', '#e11d48', '#f59e0b', '#059669']
 
-export function RulesBoard({ onTriggerChappal, onShowToast, onBurst }) {
-  const [signed, setSigned] = useState({})
+export function RulesBoard({ signedRules, onSignRule, onTriggerChappal, onShowToast, onBurst }) {
+  const signed = signedRules || {}
 
   const handleSign = (id, e) => {
     playPop(580)
-    setSigned((s) => ({ ...s, [id]: true }))
+    onSignRule(id)
     onBurst(e.clientX, e.clientY, ['✅', '👍', '🥟'])
-    onShowToast(`📜 Rule #${id} signed! Good student (+1 imaginary chutney point).`)
   }
 
   const handleDisagree = () => {

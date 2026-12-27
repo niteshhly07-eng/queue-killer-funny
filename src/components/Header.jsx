@@ -1,4 +1,4 @@
-import { Ticket, Volume2, VolumeX, Sparkles, ShieldAlert } from 'lucide-react'
+import { Ticket, Volume2, VolumeX, Sparkles, ShieldAlert, LogIn, LogOut } from 'lucide-react'
 import { playPop } from '../lib/sound'
 
 export function Header({
@@ -9,6 +9,10 @@ export function Header({
   onOpenStaff,
   queueLength,
   auntyMood,
+  apiOnline,
+  user,
+  onOpenAuth,
+  onLogout,
 }) {
   const tickerItems = [
     `🟢 SAMOSA ₹15.00 (+4.2%)`,
@@ -59,6 +63,23 @@ export function Header({
           >
             FUNNY v2
           </span>
+          <span
+            className="hide-mobile"
+            style={{
+              fontSize: 9.5,
+              fontWeight: 900,
+              background: apiOnline ? '#dcfce7' : '#fee2e2',
+              color: apiOnline ? '#227a48' : '#cf2e1a',
+              border: '2px solid var(--fg)',
+              borderRadius: 999,
+              padding: '2px 8px',
+              marginLeft: 2,
+              boxShadow: '0 2px 0 var(--fg)',
+            }}
+            title={apiOnline ? 'Connected to Express REST API backend' : 'Backend offline - local fallback'}
+          >
+            {apiOnline ? '● API LIVE' : '○ OFFLINE'}
+          </span>
         </a>
 
         <nav className="nav-links" aria-label="Page sections">
@@ -92,6 +113,33 @@ export function Header({
             <Sparkles size={15} />
             <span className="hide-mobile">{chaos ? 'PAGAL: ON' : 'PAGAL MODE'}</span>
           </button>
+
+          {user ? (
+            <button
+              className="icon-pill"
+              style={{ background: '#dcfce7', color: '#166534' }}
+              onClick={() => {
+                playPop(340)
+                onLogout()
+              }}
+              title={`${user.name} (${user.rollNo}) — Click to logout`}
+            >
+              <LogOut size={14} />
+              <span className="hide-mobile">{user.name.split(' ')[0]}</span>
+            </button>
+          ) : (
+            <button
+              className="icon-pill"
+              style={{ background: 'var(--turmeric)', color: 'var(--fg)' }}
+              onClick={() => {
+                playPop(480)
+                onOpenAuth()
+              }}
+            >
+              <LogIn size={14} />
+              <span>Login</span>
+            </button>
+          )}
 
           <button
             className="icon-pill staff-pill"

@@ -1,4 +1,4 @@
-import { X, Bell, Zap, Skull, RotateCcw } from 'lucide-react'
+import { X, Bell, Zap, Skull, RotateCcw, UserX } from 'lucide-react'
 import { playBell, playBoom, playPop } from '../lib/sound'
 
 export function StaffConsole({
@@ -7,6 +7,7 @@ export function StaffConsole({
   menu,
   onToggleItemStatus,
   onCallNext,
+  onMarkNoShow,
   onAddRush,
   onSellOutAll,
   onResetMenu,
@@ -52,6 +53,17 @@ export function StaffConsole({
             }}
           >
             <Bell size={15} /> Next Token
+          </button>
+          <button
+            className="comic-btn comic-btn-secondary"
+            style={{ padding: '10px', fontSize: 12.5, borderColor: '#cf2e1a', color: '#cf2e1a' }}
+            onClick={() => {
+              playBoom()
+              onMarkNoShow()
+            }}
+            title="Skip front student & add 1 No-Show strike (2 strikes = 30m ban!)"
+          >
+            <UserX size={15} /> No-Show!
           </button>
           <button
             className="comic-btn comic-btn-turmeric"

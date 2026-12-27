@@ -1,5 +1,7 @@
 // Zero-asset Web Audio API comedy SFX engine (optional mute toggle!)
 
+import { setVoiceMuted } from './voice'
+
 let ctx = null
 let muted = false
 
@@ -19,6 +21,7 @@ function getCtx() {
 
 export function setMuted(val) {
   muted = val
+  setVoiceMuted(val)
 }
 
 export function isMuted() {

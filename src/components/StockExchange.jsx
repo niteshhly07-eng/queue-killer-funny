@@ -3,6 +3,8 @@ import { TrendingUp, TrendingDown, Coins, Flame } from 'lucide-react'
 import { INITIAL_STOCKS, INVEST_QUOTES } from '../data/canteenData'
 import { TextSticker } from './Stickers'
 import { playCoin } from '../lib/sound'
+import { api } from '../lib/api'
+import { formatMoney } from '../lib/currency'
 
 function AreaSparkline({ points, color, id }) {
   const min = Math.min(...points)
@@ -39,14 +41,46 @@ function AreaSparkline({ points, color, id }) {
   )
 }
 
-export function StockExchange({ auntyMood, onShowToast, onBurst }) {
-  const [stocks, setStocks] = useState(INITIAL_STOCKS)
+export function StockExchange({ auntyMood, currency = 'samosa', initialStocks, initialPortfolio, onShowToast, onBurst }) {
+  const [stocks, setStocks] = useState(initialStocks || INITIAL_STOCKS)
   const [flashMap, setFlashMap] = useState({})
-  const [portfolio, setPortfolio] = useState(0)
-  const [trades, setTrades] = useState(0)
+  const [portfolio, setPortfolio] = useState(initialPortfolio?.balance || 0)
+  const [trades, setTrades] = useState(initialPortfolio?.trades || 0)
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    if (initialStocks?.length) setStocks(initialStocks)
+  }, [initialStocks])
+
+  useEffect(() => {
+    if (initialPortfolio) {
+      setPortfolio(initialPortfolio.balance || 0)
+      setTrades(initialPortfolio.trades || 0)
+    }
+  }, [initialPortfolio])
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const data = await api.getStocks()
+        if (data?.stocks) {
+          setStocks((prev) => {
+            const nextFlash = {}
+            data.stocks.forEach((ns) => {
+              const old = prev.find((p) => p.id === ns.id)
+              nextFlash[ns.id] = !old || ns.price >= old.price ? 'up' : 'down'
+            })
+            setFlashMap(nextFlash)
+            return data.stocks
+          })
+          if (data.portfolio) {
+            setPortfolio(data.portfolio.balance)
+            setTrades(data.portfolio.trades)
+          }
+          return
+        }
+      } catch {
+        // fallback local tick if API unreachable
+      }
       setStocks((prev) =>
         prev.map((s) => {
           const drift = s.id === 'AUNTY' ? (auntyMood - s.price) * 0.15 : (Math.random() - 0.48) * 1.4
@@ -61,27 +95,29 @@ export function StockExchange({ auntyMood, onShowToast, onBurst }) {
           }
         }),
       )
-      setFlashMap(() => {
-        const next = {}
-        INITIAL_STOCKS.forEach((s) => {
-          next[s.id] = Math.random() > 0.5 ? 'up' : 'down'
-        })
-        return next
-      })
-    }, 2600)
+    }, 2800)
     return () => clearInterval(timer)
   }, [auntyMood])
 
-  const handleInvest = (stock, e) => {
-    const win = Math.random() > 0.45
-    const amt = win ? Number((1 + Math.random() * 6).toFixed(2)) : -Number((1 + Math.random() * 5).toFixed(2))
-    playCoin(win)
-    setPortfolio((p) => Number((p + amt).toFixed(2)))
-    setTrades((t) => t + 1)
-    const pool = win ? INVEST_QUOTES.profit : INVEST_QUOTES.loss
-    const quip = pool[Math.floor(Math.random() * pool.length)]
-    onShowToast(`${win ? '📈' : '📉'} ${stock.ticker}: ${win ? '+' : ''}₹${amt} — ${quip}`)
-    onBurst(e.clientX, e.clientY, win ? ['💸', '📈', '🥟'] : ['😭', '📉', '💀'])
+  const handleInvest = async (stock, e) => {
+    try {
+      const data = await api.tradeStock(stock.id)
+      const { win, delta, quip } = data.trade
+      playCoin(win)
+      setPortfolio(data.portfolio.balance)
+      setTrades(data.portfolio.trades)
+      onShowToast(`${win ? '📈' : '📉'} ${stock.ticker}: ${formatMoney(delta, currency, { showSign: true })} — ${quip}`)
+      onBurst(e.clientX, e.clientY, win ? ['💸', '📈', '🥟'] : ['😭', '📉', '💀'])
+    } catch {
+      const win = Math.random() > 0.45
+      const amt = win ? Number((1 + Math.random() * 6).toFixed(2)) : -Number((1 + Math.random() * 5).toFixed(2))
+      playCoin(win)
+      setPortfolio((p) => Number((p + amt).toFixed(2)))
+      setTrades((t) => t + 1)
+      const pool = win ? INVEST_QUOTES.profit : INVEST_QUOTES.loss
+      onShowToast(`${win ? '📈' : '📉'} ${stock.ticker}: ${win ? '+' : ''}₹${amt} — ${pool[Math.floor(Math.random() * pool.length)]}`)
+      onBurst(e.clientX, e.clientY, win ? ['💸', '📈', '🥟'] : ['😭', '📉', '💀'])
+    }
   }
 
   return (
@@ -128,7 +164,7 @@ export function StockExchange({ auntyMood, onShowToast, onBurst }) {
               Tera Fake Portfolio · {trades} trades
             </div>
             <div className="font-display" style={{ fontSize: 32, fontWeight: 900, color: portfolio >= 0 ? 'var(--leaf)' : 'var(--chili)', marginTop: 2 }}>
-              {portfolio >= 0 ? `+₹${portfolio.toFixed(2)}` : `-₹${Math.abs(portfolio).toFixed(2)}`}
+              {formatMoney(portfolio, currency, { showSign: true })}
             </div>
           </div>
         </div>
@@ -213,8 +249,8 @@ export function StockExchange({ auntyMood, onShowToast, onBurst }) {
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginTop: 4 }}>
-                    <div className="font-display" style={{ fontSize: 32, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
-                      {s.unit === '₹' ? `₹${s.price}` : `${s.price}${s.unit}`}
+                    <div className="font-display" style={{ fontSize: 30, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
+                      {s.unit === '₹' ? formatMoney(s.price, currency) : `${s.price}${s.unit}`}
                     </div>
                     <div style={{ width: 128 }}>
                       <AreaSparkline points={s.history} color={up ? '#227a48' : '#cf2e1a'} id={s.id} />
@@ -229,7 +265,7 @@ export function StockExchange({ auntyMood, onShowToast, onBurst }) {
                     style={{ width: '100%', padding: '10px 12px', fontSize: 13, marginTop: 'auto' }}
                     onClick={(e) => handleInvest(s, e)}
                   >
-                    <Coins size={15} /> Invest ₹10 ({s.ticker === 'AUNTY' ? 'Chappal Hedge' : 'Jua Khelo'})
+                    <Coins size={15} /> Lagao {formatMoney(10, currency)} ({s.ticker === 'AUNTY' ? 'Chappal Hedge' : 'Jua Khelo'})
                   </button>
                 </div>
               </div>

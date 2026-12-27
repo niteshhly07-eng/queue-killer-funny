@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { playBuzzer, playPop } from '../lib/sound'
+import { formatMoney } from '../lib/currency'
 
 const STATUS_META = {
   hot: { label: 'Abhi garam', bg: '#dcfce7', color: '#227a48', badge: 'GARAM! 🔥', bar: '#22c55e', top: '#e9fbe9' },
@@ -7,9 +8,8 @@ const STATUS_META = {
   sold: { label: 'Khatam (sold out)', bg: '#fee2e2', color: '#cf2e1a', badge: 'SOLD OUT ❌', bar: '#ef4444', top: '#fde7e5' },
 }
 
-export function MenuBoard({ menu, onShowToast, onBurst }) {
+export function MenuBoard({ menu, currency = 'samosa', onDibs, onShowToast, onBurst }) {
   const [filter, setFilter] = useState('all')
-  const [dibsMap, setDibsMap] = useState({})
   const [shakeId, setShakeId] = useState(null)
 
   const counts = {
@@ -21,7 +21,7 @@ export function MenuBoard({ menu, onShowToast, onBurst }) {
 
   const visible = filter === 'all' ? menu : menu.filter((m) => m.status === filter)
 
-  const handleAction = (item, e) => {
+  const handleAction = async (item, e) => {
     if (item.status === 'sold') {
       playBuzzer()
       setShakeId(item.id)
@@ -30,9 +30,8 @@ export function MenuBoard({ menu, onShowToast, onBurst }) {
       return
     }
     playPop(540)
-    setDibsMap((d) => ({ ...d, [item.id]: (d[item.id] || 0) + 1 }))
+    await onDibs(item)
     onBurst(e.clientX, e.clientY, [item.emoji, '🔥', '😋'])
-    onShowToast(`✋ Dibs! "${item.name}" ke liye fake booking done. Paisa phir bhi dena padega!`)
   }
 
   return (
@@ -90,7 +89,7 @@ export function MenuBoard({ menu, onShowToast, onBurst }) {
         <div className="menu-grid">
           {visible.map((item) => {
             const st = STATUS_META[item.status]
-            const dibs = dibsMap[item.id] || 0
+            const dibs = item.dibs || 0
             const pct = item.status === 'sold' ? 0 : Math.min(100, Math.round((item.qty / 28) * 100))
             return (
               <div
@@ -155,7 +154,7 @@ export function MenuBoard({ menu, onShowToast, onBurst }) {
                       transform: 'rotate(-2deg)',
                     }}
                   >
-                    ₹{item.price}
+                    {formatMoney(item.price, currency)}
                   </span>
                 </div>
 

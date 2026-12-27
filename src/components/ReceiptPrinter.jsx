@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Printer, Plus, Minus, Sparkles } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { playPop, playFanfare } from '../lib/sound'
+import { api } from '../lib/api'
+import { formatMoney } from '../lib/currency'
 
 const RECEIPT_ITEMS = [
   { id: 'samosa', name: 'Garam Samosa', price: 15, emoji: '🥟' },
@@ -18,10 +20,16 @@ const FUNNY_FEES = [
   { label: 'Izzat Discount (Sorry)', amt: -2 },
 ]
 
-export function ReceiptPrinter({ onShowToast }) {
+export function ReceiptPrinter({ currency = 'samosa', initialReceipts, onShowToast }) {
   const [cart, setCart] = useState({ samosa: 2, chai: 1, chutney: 1 })
   const [buyer, setBuyer] = useState('Nitesh Pal')
   const [printKey, setPrintKey] = useState(0)
+  const [billNo, setBillNo] = useState('QK-LIVE')
+  const [recentBills, setRecentBills] = useState(initialReceipts || [])
+
+  useEffect(() => {
+    if (initialReceipts?.length) setRecentBills(initialReceipts)
+  }, [initialReceipts])
 
   const adjust = (id, delta) => {
     playPop(delta > 0 ? 520 : 320)
@@ -35,11 +43,21 @@ export function ReceiptPrinter({ onShowToast }) {
   const feesTotal = FUNNY_FEES.reduce((acc, f) => acc + f.amt, 0)
   const grandTotal = Math.max(0, subTotal + feesTotal)
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     playFanfare()
+    const items = RECEIPT_ITEMS
+      .filter((i) => (cart[i.id] || 0) > 0)
+      .map((i) => ({ name: i.name, qty: cart[i.id], price: i.price }))
+    try {
+      const data = await api.saveReceipt(buyer, items)
+      setBillNo(data.receipt.billNo)
+      setRecentBills(data.recentReceipts || [])
+      onShowToast(`🧾 Bill #${data.receipt.billNo} DB mein save! Total ₹${data.receipt.total}`)
+    } catch {
+      onShowToast(`🧾 Bill printed! Total ₹${grandTotal} — Google Pay nahi chalega, cash lao!`)
+    }
     setPrintKey((k) => k + 1)
     confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } })
-    onShowToast(`🧾 Bill printed! Total ₹${grandTotal} — Google Pay nahi chalega, cash lao!`)
   }
 
   return (
@@ -107,7 +125,7 @@ export function ReceiptPrinter({ onShowToast }) {
                   <div style={{ fontWeight: 800, fontSize: 14.5 }}>
                     <span style={{ marginRight: 8, fontSize: 20 }}>{item.emoji}</span>
                     {item.name}{' '}
-                    <span style={{ color: 'var(--primary)' }}>₹{item.price}</span>
+                    <span style={{ color: 'var(--primary)' }}>{formatMoney(item.price, currency)}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <button className="icon-pill" style={{ padding: '4px 8px' }} onClick={() => adjust(item.id, -1)}>
@@ -171,7 +189,7 @@ export function ReceiptPrinter({ onShowToast }) {
                 <div className="font-display" style={{ fontSize: 21, fontWeight: 900, letterSpacing: '0.02em' }}>
                   QUEUEKILLER CANTEEN
                 </div>
-                <div style={{ fontSize: 10.5, fontWeight: 700 }}>Xplore.exe · Bhopal · Since Kal Subah</div>
+                <div style={{ fontSize: 10.5, fontWeight: 700 }}>Xplore.exe · Bhopal · Bill #{billNo}</div>
                 <div style={{ fontSize: 10.5 }}>Customer: <strong>{buyer || 'Anonymous Bhukkad'}</strong></div>
               </div>
 
@@ -179,7 +197,7 @@ export function ReceiptPrinter({ onShowToast }) {
                 {RECEIPT_ITEMS.filter((i) => (cart[i.id] || 0) > 0).map((it) => (
                   <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
                     <span>{cart[it.id]}× {it.name}</span>
-                    <span>₹{cart[it.id] * it.price}</span>
+                    <span>{formatMoney(cart[it.id] * it.price, currency)}</span>
                   </div>
                 ))}
                 {subTotal === 0 && <div style={{ opacity: 0.6 }}>Hawa khane aaye ho kya?</div>}
@@ -189,14 +207,20 @@ export function ReceiptPrinter({ onShowToast }) {
                 {FUNNY_FEES.map((f) => (
                   <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between', color: f.amt < 0 ? '#227a48' : '#725238' }}>
                     <span>{f.label}</span>
-                    <span>{f.amt < 0 ? `-₹${Math.abs(f.amt)}` : `₹${f.amt}`}</span>
+                    <span>{formatMoney(f.amt, currency)}</span>
                   </div>
                 ))}
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 900, marginBottom: 12 }}>
                 <span>TOTAL PAY</span>
-                <span style={{ color: '#f05414' }}>₹{grandTotal}</span>
+                <span style={{ color: '#f05414' }}>{formatMoney(grandTotal, currency)}</span>
+              </div>
+
+              <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 800, color: grandTotal >= 750 ? '#227a48' : '#cf2e1a', marginBottom: 8 }}>
+                {grandTotal >= 750
+                  ? '✅ 75% Attendance crossed! Exam hall entry pakki!'
+                  : `📚 Attendance worth: ${(grandTotal / 10).toFixed(1)}% (need 75% for safe zone!)`}
               </div>
 
               <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 700, opacity: 0.85 }}>
@@ -206,6 +230,12 @@ export function ReceiptPrinter({ onShowToast }) {
                 ||||| |||| ||| ||||| ||
               </div>
             </div>
+
+            {recentBills.length > 0 && (
+              <div style={{ marginTop: 24, fontSize: 11.5, fontWeight: 800, color: '#244030', textAlign: 'center' }}>
+                Saved in DB: {recentBills.slice(0, 3).map((b) => `#${b.billNo} (₹${b.total})`).join(' · ')}
+              </div>
+            )}
           </div>
         </div>
       </div>

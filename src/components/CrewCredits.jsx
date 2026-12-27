@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { Star, Heart, Trophy, ExternalLink } from 'lucide-react'
-import confetti from 'canvas-confetti'
+import { Star, Heart, ExternalLink } from 'lucide-react'
 import { CREW, RESEARCH_FACTS } from '../data/canteenData'
-import { playFanfare, playPop } from '../lib/sound'
+import { playPop } from '../lib/sound'
 
-function CrewCard({ member, onBurst }) {
+function CrewCard({ member, claps, onClap, onBurst }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 })
-  const [claps, setClaps] = useState(0)
 
   const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -123,7 +121,7 @@ function CrewCard({ member, onBurst }) {
         }}
         onClick={(e) => {
           playPop(560)
-          setClaps((c) => c + 1)
+          onClap(member.id)
           onBurst(e.clientX, e.clientY, ['👏', '🔥', '⭐'])
         }}
       >
@@ -134,21 +132,7 @@ function CrewCard({ member, onBurst }) {
   )
 }
 
-export function CrewCredits({ onShowToast, onBurst }) {
-  const [judgesClicked, setJudgesClicked] = useState(false)
-
-  const handleJudgesButton = () => {
-    playFanfare()
-    setJudgesClicked(true)
-    confetti({
-      particleCount: 150,
-      spread: 90,
-      origin: { y: 0.7 },
-      colors: ['#eb5a1c', '#f7b731', '#2e7d4f', '#fff6e7'],
-    })
-    onShowToast('🏆 10/10 dene pe 1 Samosa + Unlimited Chai FREE! (T&C: Sirf sapne mein 😂)')
-  }
-
+export function CrewCredits({ crewClaps, onClapCrew, onBurst }) {
   return (
     <section id="crew" aria-labelledby="crew-heading" className="dark-section section-pad">
       <div className="container reveal">
@@ -169,7 +153,13 @@ export function CrewCredits({ onShowToast, onBurst }) {
 
         <div className="crew-grid">
           {CREW.map((m) => (
-            <CrewCard key={m.id} member={m} onBurst={onBurst} />
+            <CrewCard
+              key={m.id}
+              member={m}
+              claps={crewClaps?.[m.id] || 0}
+              onClap={onClapCrew}
+              onBurst={onBurst}
+            />
           ))}
         </div>
 
@@ -247,39 +237,6 @@ export function CrewCredits({ onShowToast, onBurst }) {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Judges Secret Banner */}
-        <div
-          style={{
-            marginTop: 28,
-            border: '3px dashed var(--turmeric)',
-            borderRadius: 24,
-            padding: '22px 26px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-          }}
-        >
-          <div>
-            <div className="font-display" style={{ fontSize: 22, fontWeight: 900 }}>
-              Queue Killers · Xplore.exe · Grand Theft Logic · 27.12.26
-            </div>
-            <div style={{ fontSize: 13.5, opacity: 0.78, marginTop: 4 }}>
-              Shishu Pal · Nitesh Pal · Karan Patel · Suhani Rathore · AIESEC in Bhopal
-            </div>
-          </div>
-
-          <button
-            className="comic-btn comic-btn-turmeric"
-            style={{ fontSize: 14.5 }}
-            onClick={handleJudgesButton}
-          >
-            <Trophy size={17} />
-            {judgesClicked ? '10/10 Confirmed! 🎉' : 'Judges: Secret Button Dabao'}
-          </button>
         </div>
       </div>
     </section>

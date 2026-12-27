@@ -33,10 +33,17 @@ function SpeedoGauge({ level, color }) {
   )
 }
 
-export function HungerMeter({ queueLength, onShake, onShowToast, onBurst }) {
+export function HungerMeter({
+  queueLength,
+  biscuits,
+  onEatBiscuit,
+  onRefillBiscuits,
+  onShake,
+  onShowToast,
+  onBurst,
+}) {
   const autoLevel = Math.min(12, Math.max(2, Math.round(queueLength * 1.15)))
   const [manualOverride, setManualOverride] = useState(null)
-  const [biscuits, setBiscuits] = useState(3)
   const [realityText, setRealityText] = useState(null)
 
   const level = manualOverride !== null ? manualOverride : autoLevel
@@ -56,14 +63,14 @@ export function HungerMeter({ queueLength, onShake, onShowToast, onBurst }) {
   const handleEatBiscuit = (e) => {
     if (biscuits > 0) {
       playCrunch()
-      setBiscuits((b) => b - 1)
+      onEatBiscuit()
       onBurst(e.clientX, e.clientY, ['🍪', '💥', '✨'])
       const msgs = [
         'CRUNCH! Chai bina sukha biscuit? Himmat hai bhai.',
         'CRUNCH! Emergency glucose deployed! +5% sabr.',
         'Aakhri biscuit khaa liya! Ab sirf hawa aur umeed bachi hai.',
       ]
-      onShowToast(msgs[3 - biscuits])
+      onShowToast(msgs[Math.min(2, 3 - biscuits)])
       if (manualOverride !== null && manualOverride > 1) setManualOverride(manualOverride - 1)
     } else {
       playBoom()
@@ -136,8 +143,7 @@ export function HungerMeter({ queueLength, onShake, onShowToast, onBurst }) {
                       style={{ padding: '9px 14px', fontSize: 13 }}
                       onClick={() => {
                         playPop(560)
-                        setBiscuits(3)
-                        onShowToast('🙏 Dost ne taras kha ke 3 biscuit de diye!')
+                        onRefillBiscuits()
                       }}
                     >
                       <RefreshCw size={14} /> Dost Se Maango

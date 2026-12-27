@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Play, RotateCcw, Trophy, Flame } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { playPop, playBoom, playCoin, playFanfare } from '../lib/sound'
+import { api } from '../lib/api'
 
 const ITEM_TYPES = [
   { id: 'samosa', emoji: '🥟', pts: 10, label: '+10', bad: false },
@@ -10,16 +11,25 @@ const ITEM_TYPES = [
   { id: 'chappal', emoji: '🩴', pts: -1, label: 'OUCH!', bad: true },
 ]
 
-export function SamosaGame({ onShowToast, onShake }) {
+export function SamosaGame({ initialLeaderboard, onShowToast, onShake }) {
   const [playing, setPlaying] = useState(false)
   const [score, setScore] = useState(0)
-  const [highScore, setHighScore] = useState(120)
+  const [leaderboard, setLeaderboard] = useState(initialLeaderboard || [])
+  const [highScore, setHighScore] = useState(initialLeaderboard?.[0]?.score || 120)
+  const [playerName, setPlayerName] = useState('')
   const [timeLeft, setTimeLeft] = useState(18)
   const [combo, setCombo] = useState(0)
   const [targets, setTargets] = useState([])
   const [pops, setPops] = useState([])
   const [gameOver, setGameOver] = useState(false)
   const idRef = useRef(1)
+
+  useEffect(() => {
+    if (initialLeaderboard?.length) {
+      setLeaderboard(initialLeaderboard)
+      setHighScore(initialLeaderboard[0].score)
+    }
+  }, [initialLeaderboard])
 
   const startGame = () => {
     playFanfare()
@@ -39,15 +49,28 @@ export function SamosaGame({ onShowToast, onShake }) {
       setPlaying(false)
       setGameOver(true)
       setTargets([])
-      if (score >= highScore) {
-        setHighScore(score)
-        playFanfare()
-        confetti({ particleCount: 130, spread: 85, origin: { y: 0.6 } })
-        onShowToast(`🏆 NEW HIGH SCORE: ${score}! Nitesh ka record tod diya!`)
-      } else {
-        playPop(280)
-        onShowToast(`⏱️ Game Over! Score: ${score}. Aunty has rahi hain!`)
-      }
+      api
+        .submitScore(playerName.trim() || 'Anonymous Bhukkad', score)
+        .then((res) => {
+          setLeaderboard(res.leaderboard || [])
+          setHighScore(res.highScore || score)
+          if (res.isHighScore) {
+            playFanfare()
+            confetti({ particleCount: 130, spread: 85, origin: { y: 0.6 } })
+            onShowToast(`🏆 NEW SERVER HIGH SCORE: ${score}! Saved in leaderboard!`)
+          } else {
+            playPop(280)
+            onShowToast(`⏱️ Game Over! Score ${score} leaderboard pe save ho gaya!`)
+          }
+        })
+        .catch(() => {
+          if (score >= highScore) {
+            setHighScore(score)
+            playFanfare()
+            confetti({ particleCount: 130, spread: 85, origin: { y: 0.6 } })
+          }
+          onShowToast(`⏱️ Game Over! Score: ${score}.`)
+        })
       return
     }
     const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000)
@@ -256,10 +279,34 @@ export function SamosaGame({ onShowToast, onShake }) {
                     : 'Aunty ki chappal se maar khayi kya? Dobara try kar!'
                   : 'Tap fast! Samosa +10, Chai +15, Biscuit +20, Chappal -15!'}
               </p>
+              <input
+                type="text"
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="Apna naam (leaderboard ke liye)"
+                style={{
+                  marginBottom: 14,
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  border: '2.5px solid #ffbe26',
+                  background: '#241207',
+                  color: '#fff5e1',
+                  fontWeight: 700,
+                  fontSize: 13.5,
+                  textAlign: 'center',
+                  outline: 'none',
+                  width: 240,
+                }}
+              />
               <button className="comic-btn comic-btn-turmeric" style={{ fontSize: 17, padding: '14px 30px' }} onClick={startGame}>
                 {gameOver ? <RotateCcw size={19} /> : <Play size={19} />}
                 {gameOver ? 'Dobara Khelo!' : 'START GAME'}
               </button>
+              {leaderboard.length > 0 && (
+                <div style={{ marginTop: 14, fontSize: 12, color: '#fff5e1', opacity: 0.9, fontWeight: 700 }}>
+                  🏆 Top: {leaderboard.slice(0, 3).map((e, i) => `#${i + 1} ${e.name} (${e.score})`).join(' · ')}
+                </div>
+              )}
             </div>
           )}
 

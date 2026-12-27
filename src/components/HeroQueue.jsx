@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Crown, Ticket, SkipForward, Users, Clock, Zap, X } from 'lucide-react'
+import { Crown, Ticket, SkipForward, Users, Clock, Zap, X, ShieldCheck } from 'lucide-react'
 import { MARQUEE_TOP, MARQUEE_BOTTOM, VIP_EXCUSES } from '../data/canteenData'
 import { TextSticker, ImageSticker } from './Stickers'
 import { CanteenAwning, StarburstBadge } from './Decorations'
@@ -7,12 +7,15 @@ import { playBoing, playBoom, playBell, playFanfare, playPop } from '../lib/soun
 
 export function HeroQueue({
   queue,
+  user,
+  onOpenAuth,
   onCallNext,
   onJoinQueue,
   onAddRush,
   userToken,
   onCancelToken,
   onTriggerChappal,
+  onVipAttempt,
   onShowToast,
   onBurst,
 }) {
@@ -21,7 +24,6 @@ export function HeroQueue({
   const [vipLabel, setVipLabel] = useState('Line cut karo · ₹999')
   const [vipModal, setVipModal] = useState(false)
   const [showTicketModal, setShowTicketModal] = useState(false)
-  const [myName, setMyName] = useState('')
 
   const serving = queue[0]
   const waitingCount = Math.max(0, queue.length - 1)
@@ -40,6 +42,7 @@ export function HeroQueue({
     } else {
       playBoom()
       onTriggerChappal()
+      if (onVipAttempt) onVipAttempt()
       setVipOffset({ x: 0, y: 0, rot: 0 })
       setVipTries(0)
       setVipLabel('Line cut karo · ₹999')
@@ -48,13 +51,19 @@ export function HeroQueue({
     }
   }
 
-  const handleTakeToken = (e) => {
-    e.preventDefault()
-    const clean = myName.trim() || 'Anonymous Bhukkad'
-    onJoinQueue(clean)
-    playFanfare()
-    setShowTicketModal(true)
-    setMyName('')
+  const handleTakeToken = async (e) => {
+    if (e) e.preventDefault()
+    if (!user) {
+      playPop(340)
+      onShowToast('🔒 Fake bookings rokne ke liye pehle Student Login karo!')
+      onOpenAuth()
+      return
+    }
+    const ok = await onJoinQueue()
+    if (ok) {
+      playFanfare()
+      setShowTicketModal(true)
+    }
   }
 
   return (
@@ -106,8 +115,8 @@ export function HeroQueue({
               }}
             >
               QueueKiller canteen ka live token board hai — line kitni lambi hai, kitna wait
-              karna padega, aur abhi kya garam hai. <strong style={{ color: 'var(--fg)' }}>No login, no drama.</strong>{' '}
-              Campus ke aar-paar bekaar daudna band. <em>Aunty phir bhi judge karengi.</em>
+              karna padega, aur abhi kya garam hai. <strong style={{ color: 'var(--fg)' }}>Dekhna free hai, fake booking pe ban.</strong>{' '}
+              Token book karne ke liye bas 1-tap Roll No. login — 1 Student = 1 Token. <em>Aunty phir bhi judge karengi.</em>
             </p>
 
             {/* CTA ROW */}
@@ -346,29 +355,65 @@ export function HeroQueue({
                   </div>
                 )}
 
-                {/* Join Queue Form */}
-                <form onSubmit={handleTakeToken} style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                  <input
-                    id="token-input"
-                    type="text"
-                    value={myName}
-                    onChange={(e) => setMyName(e.target.value)}
-                    placeholder="Apna naam likho (e.g. Chintu)"
-                    style={{
-                      flex: 1,
-                      padding: '11px 14px',
-                      borderRadius: 14,
-                      border: '2.5px solid var(--fg)',
-                      background: 'var(--bg)',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      outline: 'none',
+            {/* Verified Student Anti-Spam Join Bar */}
+            <div style={{ marginTop: 14 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '9px 12px',
+                  borderRadius: 14,
+                  background: user ? '#dcfce7' : '#fef3c7',
+                  border: '2px solid var(--fg)',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  marginBottom: 8,
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <ShieldCheck size={14} color={user ? '#227a48' : '#b45309'} />
+                  {user
+                    ? `${user.name} (${user.rollNo}) · Strikes: ${user.strikes || 0}/2`
+                    : 'Anti-Spam: 1 Verified Student = 1 Token'}
+                </span>
+                {!user && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playPop(480)
+                      onOpenAuth()
                     }}
-                  />
-                  <button type="submit" className="comic-btn comic-btn-leaf" style={{ padding: '10px 18px', fontSize: 13.5 }}>
-                    + Queue
+                    style={{
+                      background: '#241207',
+                      color: '#ffbe26',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '4px 9px',
+                      fontSize: 11,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Login
                   </button>
-                </form>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleTakeToken}
+                className="comic-btn comic-btn-leaf"
+                style={{ width: '100%', padding: '11px 18px', fontSize: 14 }}
+              >
+                <Ticket size={17} />
+                {user
+                  ? userToken
+                    ? `Already in Queue (#${userToken})`
+                    : `Book Token as ${user.name.split(' ')[0]}`
+                  : 'Login & Book Real Token'}
+              </button>
+            </div>
 
                 {/* Demo controls */}
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
